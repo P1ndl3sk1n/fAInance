@@ -1,0 +1,140 @@
+﻿@page "/"
+@inject ITransactionService TransactionService
+
+<PageTitle>Dashboard · fAInance</PageTitle>
+
+<div class="d-flex flex-wrap align-items-center gap-3 mb-4">
+    <h1 class="h3 mb-0 me-auto">Dashboard</h1>
+    <MonthPicker Value="month" ValueChanged="OnMonthChanged" />
+</div>
+
+<ErrorList Errors="errors" />
+
+@if (summary is null)
+{
+    <p class="text-muted">@(errors is null ? "Loading…" : "")</p>
+}
+else
+{
+    <div class="row g-3 mb-4">
+        <div class="col-md-4">
+            <div class="stat-card stat-income">
+                <div class="stat-label">Income</div>
+                <div class="stat-value">@Format.Money(summary.TotalIncome)</div>
+                <a class="stat-action" href="transactions/new?type=Income">+ Add income</a>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="stat-card stat-expense">
+                <div class="stat-label">Expenses</div>
+                <div class="stat-value">@Format.Money(summary.TotalExpenses)</div>
+                <a class="stat-action" href="transactions/new?type=Expense">+ Add expense</a>
+            </div>
+        </div>
+        <div class="col-md-4">
+            <div class="stat-card @(summary.Balance >= 0 ? "stat-balance-positive" : "stat-balance-negative")">
+                <div class="stat-label">Balance</div>
+                <div class="stat-value">@Format.SignedMoney(summary.Balance)</div>
+                <div class="stat-hint">@BalanceHint</div>
+            </div>
+        </div>
+    </div>
+
+    <div class="row g-4">
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header bg-white fw-semibold">Where your money went</div>
+                <div class="card-body">
+                    @if (summary.ExpensesByCategory.Count == 0)
+                    {
+                        <p class="text-muted mb-0">No expenses this month.</p>
+                    }
+                    else
+                    {
+                        @foreach (var c in summary.ExpensesByCategory)
+                        {
+                            <div class="breakdown-row">
+                                <div class="d-flex justify-content-between small mb-1">
+                                    <CategoryBadge Name="@c.CategoryName" Color="@c.CategoryColor" />
+                                    <span><strong>@Format.Money(c.Total)</strong> <span class="text-muted">· @Format.Percent(c.Share)</span></span>
+                                </div>
+                                <div class="progress" role="progressbar" aria-label="@c.CategoryName share" aria-valuenow="@((int)(c.Share * 100))" aria-valuemin="0" aria-valuemax="100">
+                                    <div class="progress-bar" style="width: @Format.Percent(c.Share); background-color: @(c.CategoryColor ?? Format.DefaultColor)"></div>
+                                </div>
+                            </div>
+                        }
+                    }
+                </div>
+            </div>
+        </div>
+
+        <div class="col-lg-6">
+            <div class="card h-100">
+                <div class="card-header bg-white fw-semibold d-flex justify-content-between">
+                    <span>Recent transactions</span>
+                    <a class="small" href="transactions?month=@month.ToString("yyyy-MM")">See all</a>
+                </div>
+                @if (recent is null || recent.Count == 0)
+                {
+                    <div class="card-body">
+                        <p class="text-muted mb-2">Nothing recorded for @Format.Month(month) yet.</p>
+                        <a class="btn btn-sm btn-success" href="transactions/new">+ Add your first transaction</a>
+                    </div>
+                }
+                else
+                {
+                    <ul class="list-group list-group-flush">
+                        @foreach (var t in recent)
+                        {
+                            <li class="list-group-item d-flex align-items-center gap-2">
+                                <div class="me-auto">
+                                    <a class="text-reset text-decoration-none fw-medium" href="transactions/@t.Id">@(t.Description ?? t.CategoryName)</a>
+                                    <div class="small text-muted">@Format.Date(t.Date) · <CategoryBadge Name="@t.CategoryName" Color="@t.CategoryColor" /></div>
+                                </div>
+                                <span class="fw-semibold text-nowrap @(t.Type == TransactionType.Income ? "amount-income" : "amount-expense")">@Format.SignedMoney(t.SignedAmount)</span>
+                            </li>
+                        }
+                    </ul>
+                }
+            </div>
+        </div>
+    </div>
+}
+
+@code {
+    private DateTime month = MonthPicker.FirstOfMonth(DateTime.Today);
+    private MonthlySummary? summary;
+    private IReadOnlyList<TransactionView>? recent;
+    private IReadOnlyList<string>? errors;
+
+    private string BalanceHint => summary switch
+    {
+        null => "",
+        { TotalIncome: 0, TotalExpenses: 0 } => "No activity yet",
+        { TotalIncome: 0 } => "No income recorded",
+        var s when s.Balance >= 0 => $"You kept {Format.Percent(s.Balance / s.TotalIncome)} of your income",
+        _ => "You spent more than you earned"
+    };
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task OnMonthChanged(DateTime value)
+    {
+        month = value;
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        errors = null;
+        try
+        {
+            summary = await TransactionService.GetMonthlySummaryAsync(month.Year, month.Month);
+            recent = await TransactionService.GetAsync(new TransactionFilter { Year = month.Year, Month = month.Month, Limit = 6 });
+        }
+        catch (ValidationException ex)
+        {
+            errors = ex.Errors;
+        }
+    }
+}

@@ -1,0 +1,178 @@
+@page "/transactions/new"
+@page "/transactions/{Id}"
+@inject ITransactionService TransactionService
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<PageTitle>@(IsNew ? "Add transaction" : "Edit transaction") · fAInance</PageTitle>
+
+<div class="page-narrow">
+    <h1 class="h3 mb-4">@(IsNew ? "Add transaction" : "Edit transaction")</h1>
+
+    @if (notFound)
+    {
+        <div class="alert alert-warning">That transaction doesn't exist anymore. <a href="transactions">Back to transactions</a></div>
+    }
+    else if (editContext is null)
+    {
+        <p class="text-muted">Loading…</p>
+    }
+    else
+    {
+        <EditForm EditContext="editContext" OnValidSubmit="SaveAsync" FormName="transaction">
+            <DataAnnotationsValidator />
+
+            <div class="mb-3">
+                <div class="type-toggle btn-group w-100" role="group" aria-label="Transaction type">
+                    <input type="radio" class="btn-check" name="type" id="type-expense" autocomplete="off"
+                           checked="@(input.Type == TransactionType.Expense)" @onchange="() => SetType(TransactionType.Expense)" />
+                    <label class="btn btn-outline-danger" for="type-expense">Expense</label>
+
+                    <input type="radio" class="btn-check" name="type" id="type-income" autocomplete="off"
+                           checked="@(input.Type == TransactionType.Income)" @onchange="() => SetType(TransactionType.Income)" />
+                    <label class="btn btn-outline-success" for="type-income">Income</label>
+                </div>
+            </div>
+
+            <div class="row g-3">
+                <div class="col-sm-6">
+                    <label class="form-label" for="amount">Amount</label>
+                    <InputNumber id="amount" class="form-control form-control-lg" @bind-Value="input.Amount" step="0.01" min="0" placeholder="0.00" />
+                    <ValidationMessage For="() => input.Amount" />
+                </div>
+                <div class="col-sm-6">
+                    <label class="form-label" for="date">Date</label>
+                    <InputDate id="date" class="form-control form-control-lg" @bind-Value="input.Date" />
+                    <ValidationMessage For="() => input.Date" />
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label" for="category">Category</label>
+                    <CategoryPicker Id="category" Type="input.Type" Value="@input.CategoryId" ValueChanged="OnCategoryChanged"
+                                    CssClass="@editContext.FieldCssClass(() => input.CategoryId)" />
+                    <ValidationMessage For="() => input.CategoryId" />
+                </div>
+
+                <div class="col-12">
+                    <label class="form-label" for="description">Description <span class="text-muted small">(optional)</span></label>
+                    <InputText id="description" class="form-control" @bind-Value="input.Description"
+                               maxlength="@TransactionInput.DescriptionMaxLength" placeholder="What was it for?" />
+                    <ValidationMessage For="() => input.Description" />
+                </div>
+            </div>
+
+            <ErrorList Errors="errors" Class="mt-3" />
+
+            <div class="d-flex gap-2 mt-4">
+                <button type="submit" class="btn btn-primary px-4" disabled="@saving">@(saving ? "Saving…" : "Save")</button>
+                <a class="btn btn-outline-secondary" href="@BackUrl">Cancel</a>
+                @if (!IsNew)
+                {
+                    <button type="button" class="btn btn-outline-danger ms-auto" @onclick="DeleteAsync" disabled="@saving">Delete</button>
+                }
+            </div>
+        </EditForm>
+    }
+</div>
+
+@code {
+    [Parameter] public string? Id { get; set; }
+
+    /// <summary>Optional ?type=Income to preselect the type for new transactions.</summary>
+    [SupplyParameterFromQuery(Name = "type")] public string? TypeQuery { get; set; }
+
+    private TransactionInput input = new();
+    private EditContext? editContext;
+    private IReadOnlyList<string>? errors;
+    private bool saving;
+    private bool notFound;
+
+    private bool IsNew => string.IsNullOrEmpty(Id);
+    private string BackUrl => $"transactions?month={input.Date:yyyy-MM}";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        notFound = false;
+        errors = null;
+
+        if (IsNew)
+        {
+            input = new TransactionInput { Date = DateTime.Today };
+            if (Enum.TryParse<TransactionType>(TypeQuery, ignoreCase: true, out var type))
+                input.Type = type;
+        }
+        else
+        {
+            try
+            {
+                var existing = await TransactionService.GetByIdAsync(Id!);
+                input = new TransactionInput
+                {
+                    Amount = existing.Amount,
+                    Type = existing.Type,
+                    CategoryId = existing.CategoryId,
+                    Description = existing.Description,
+                    Date = existing.Date
+                };
+            }
+            catch (NotFoundException)
+            {
+                notFound = true;
+                return;
+            }
+        }
+
+        editContext = new EditContext(input);
+    }
+
+    private void SetType(TransactionType type) => input.Type = type;
+
+    private void OnCategoryChanged(string? categoryId)
+    {
+        input.CategoryId = categoryId ?? string.Empty;
+        editContext?.NotifyFieldChanged(FieldIdentifier.Create(() => input.CategoryId));
+    }
+
+    private async Task SaveAsync()
+    {
+        saving = true;
+        errors = null;
+        try
+        {
+            if (IsNew)
+                await TransactionService.CreateAsync(input);
+            else
+                await TransactionService.UpdateAsync(Id!, input);
+
+            Navigation.NavigateTo(BackUrl);
+        }
+        catch (ValidationException ex)
+        {
+            errors = ex.Errors;
+        }
+        catch (NotFoundException)
+        {
+            notFound = true;
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+
+    private async Task DeleteAsync()
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", "Delete this transaction?"))
+            return;
+
+        try
+        {
+            await TransactionService.DeleteAsync(Id!);
+        }
+        catch (NotFoundException)
+        {
+            // Already gone — nothing to do.
+        }
+        Navigation.NavigateTo(BackUrl);
+    }
+}

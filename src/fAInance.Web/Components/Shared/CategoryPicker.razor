@@ -1,0 +1,138 @@
+@*
+    Lets the user pick an existing category for the given transaction type,
+    or create a new one inline without leaving the form. The new category is selected automatically.
+*@
+@inject ICategoryService CategoryService
+
+<div class="category-picker">
+    @if (!adding)
+    {
+        <div class="input-group">
+            <select id="@Id" class="form-select @CssClass" value="@Value" @onchange="OnSelectChanged" disabled="@(categories is null)">
+                <option value="">@(categories is null ? "Loading…" : "Choose a category…")</option>
+                @if (categories is not null)
+                {
+                    @foreach (var category in categories)
+                    {
+                        <option value="@category.Id">@category.Name</option>
+                    }
+                }
+                <option value="@NewOptionValue">＋ New category…</option>
+            </select>
+            <button type="button" class="btn btn-outline-success" title="Create a new category" @onclick="StartAdding">＋ New</button>
+        </div>
+    }
+    else
+    {
+        <div class="new-category card card-body py-2 px-2" data-enter-click="@AddButtonId">
+            <label class="form-label small text-muted mb-1" for="@($"{Id}-new")">New @Type.ToString().ToLowerInvariant() category</label>
+            <div class="input-group">
+                <input type="color" class="form-control form-control-color flex-grow-0" title="Category colour" @bind="newColor" />
+                <input id="@($"{Id}-new")" class="form-control" placeholder="e.g. Coffee" maxlength="@CategoryInput.NameMaxLength"
+                       @bind="newName" @bind:event="oninput" @ref="newNameInput" />
+                <button id="@AddButtonId" type="button" class="btn btn-success" disabled="@(saving || string.IsNullOrWhiteSpace(newName))" @onclick="CreateAsync">
+                    @(saving ? "Adding…" : "Add")
+                </button>
+                <button type="button" class="btn btn-outline-secondary" @onclick="CancelAdding">Cancel</button>
+            </div>
+            <ErrorList Errors="errors" Class="mt-2 mb-0" />
+        </div>
+    }
+</div>
+
+@code {
+    private const string NewOptionValue = "__new__";
+
+    [Parameter, EditorRequired] public TransactionType Type { get; set; }
+    [Parameter] public string? Value { get; set; }
+    [Parameter] public EventCallback<string?> ValueChanged { get; set; }
+    [Parameter] public string Id { get; set; } = "category";
+
+    /// <summary>Extra CSS classes for the select (e.g. validation state from the parent form).</summary>
+    [Parameter] public string? CssClass { get; set; }
+
+    private IReadOnlyList<Category>? categories;
+    private TransactionType? loadedType;
+    private bool adding;
+    private bool saving;
+    private bool focusNewName;
+    private string newName = string.Empty;
+    private string newColor = "#4caf50";
+    private IReadOnlyList<string>? errors;
+    private ElementReference newNameInput;
+
+    private string AddButtonId => $"{Id}-add";
+
+    protected override async Task OnParametersSetAsync()
+    {
+        if (loadedType == Type)
+            return;
+
+        loadedType = Type;
+        categories = null;
+        categories = await CategoryService.GetAllAsync(Type);
+
+        // Switching between income/expense invalidates a selection of the other type.
+        if (!string.IsNullOrEmpty(Value) && categories.All(c => c.Id != Value))
+            await ValueChanged.InvokeAsync(null);
+    }
+
+    protected override async Task OnAfterRenderAsync(bool firstRender)
+    {
+        if (focusNewName)
+        {
+            focusNewName = false;
+            await newNameInput.FocusAsync();
+        }
+    }
+
+    private async Task OnSelectChanged(ChangeEventArgs e)
+    {
+        var selected = e.Value?.ToString();
+        if (selected == NewOptionValue)
+        {
+            StartAdding();
+            return;
+        }
+
+        await ValueChanged.InvokeAsync(string.IsNullOrEmpty(selected) ? null : selected);
+    }
+
+    private void StartAdding()
+    {
+        adding = true;
+        focusNewName = true;
+        newName = string.Empty;
+        errors = null;
+    }
+
+    private void CancelAdding()
+    {
+        adding = false;
+        errors = null;
+    }
+
+    private async Task CreateAsync()
+    {
+        if (saving || string.IsNullOrWhiteSpace(newName))
+            return;
+
+        saving = true;
+        errors = null;
+        try
+        {
+            var created = await CategoryService.CreateAsync(new CategoryInput { Name = newName, Type = Type, Color = newColor });
+            categories = await CategoryService.GetAllAsync(Type);
+            adding = false;
+            await ValueChanged.InvokeAsync(created.Id);
+        }
+        catch (ValidationException ex)
+        {
+            errors = ex.Errors;
+        }
+        finally
+        {
+            saving = false;
+        }
+    }
+}

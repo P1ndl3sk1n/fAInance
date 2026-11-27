@@ -1,0 +1,156 @@
+@page "/categories"
+@inject ICategoryService CategoryService
+@inject IJSRuntime JS
+
+<PageTitle>Categories · fAInance</PageTitle>
+
+<h1 class="h3 mb-4">Categories</h1>
+
+<ErrorList Errors="errors" />
+
+@if (categories is null)
+{
+    <p class="text-muted">Loading…</p>
+}
+else
+{
+    <div class="row g-4">
+        @foreach (var type in Enum.GetValues<TransactionType>().Reverse())
+        {
+            var list = categories.Where(c => c.Type == type).ToList();
+            <div class="col-lg-6">
+                <div class="card h-100">
+                    <div class="card-header bg-white fw-semibold d-flex justify-content-between">
+                        <span>@(type == TransactionType.Income ? "Income" : "Expense") categories</span>
+                        <span class="text-muted small">@list.Count</span>
+                    </div>
+
+                    <ul class="list-group list-group-flush">
+                        @foreach (var c in list)
+                        {
+                            <li class="list-group-item">
+                                @if (editingId == c.Id)
+                                {
+                                    <div class="input-group input-group-sm" data-enter-click="save-@c.Id">
+                                        <input type="color" class="form-control form-control-color flex-grow-0" @bind="editColor" title="Colour" />
+                                        <input class="form-control" @bind="editName" @bind:event="oninput" maxlength="@CategoryInput.NameMaxLength" aria-label="Category name" />
+                                        <button id="save-@c.Id" type="button" class="btn btn-success" @onclick="() => SaveEditAsync(c)">Save</button>
+                                        <button type="button" class="btn btn-outline-secondary" @onclick="CancelEdit">Cancel</button>
+                                    </div>
+                                }
+                                else
+                                {
+                                    <div class="d-flex align-items-center gap-2">
+                                        <CategoryBadge Name="@c.Name" Color="@c.Color" />
+                                        <span class="text-muted small me-auto">@UsageLabel(c.Id)</span>
+                                        <button type="button" class="btn btn-sm btn-outline-secondary" @onclick="() => StartEdit(c)">Edit</button>
+                                        <button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => DeleteAsync(c)"
+                                                disabled="@(Usage(c.Id) > 0)" title="@(Usage(c.Id) > 0 ? "In use — can't delete" : "Delete")">Delete</button>
+                                    </div>
+                                }
+                            </li>
+                        }
+                        @if (list.Count == 0)
+                        {
+                            <li class="list-group-item text-muted">No categories yet.</li>
+                        }
+                    </ul>
+
+                    <div class="card-footer bg-white">
+                        <div class="input-group input-group-sm" data-enter-click="add-@type">
+                            <input type="color" class="form-control form-control-color flex-grow-0" @bind="newColors[type]" title="Colour" />
+                            <input class="form-control" placeholder="New @type.ToString().ToLowerInvariant() category" maxlength="@CategoryInput.NameMaxLength"
+                                   @bind="newNames[type]" @bind:event="oninput" aria-label="New category name" />
+                            <button id="add-@type" type="button" class="btn btn-success" disabled="@string.IsNullOrWhiteSpace(newNames[type])" @onclick="() => AddAsync(type)">Add</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        }
+    </div>
+}
+
+@code {
+    private IReadOnlyList<Category>? categories;
+    private IReadOnlyDictionary<string, int> usage = new Dictionary<string, int>();
+    private IReadOnlyList<string>? errors;
+
+    private readonly Dictionary<TransactionType, string> newNames = new() { [TransactionType.Income] = "", [TransactionType.Expense] = "" };
+    private readonly Dictionary<TransactionType, string> newColors = new() { [TransactionType.Income] = "#2e7d32", [TransactionType.Expense] = "#ef6c00" };
+
+    private string? editingId;
+    private string editName = string.Empty;
+    private string editColor = Format.DefaultColor;
+
+    protected override Task OnInitializedAsync() => LoadAsync();
+
+    private async Task LoadAsync()
+    {
+        categories = await CategoryService.GetAllAsync();
+        usage = await CategoryService.GetUsageCountsAsync();
+    }
+
+    private int Usage(string id) => usage.GetValueOrDefault(id);
+
+    private string UsageLabel(string id) => Usage(id) switch
+    {
+        0 => "unused",
+        1 => "1 transaction",
+        var n => $"{n} transactions"
+    };
+
+    private async Task AddAsync(TransactionType type)
+    {
+        await RunAsync(async () =>
+        {
+            await CategoryService.CreateAsync(new CategoryInput { Name = newNames[type], Type = type, Color = newColors[type] });
+            newNames[type] = string.Empty;
+        });
+    }
+
+    private void StartEdit(Category c)
+    {
+        editingId = c.Id;
+        editName = c.Name;
+        editColor = c.Color ?? Format.DefaultColor;
+        errors = null;
+    }
+
+    private void CancelEdit() => editingId = null;
+
+    private async Task SaveEditAsync(Category c)
+    {
+        await RunAsync(async () =>
+        {
+            await CategoryService.UpdateAsync(c.Id, new CategoryInput { Name = editName, Type = c.Type, Color = editColor });
+            editingId = null;
+        });
+    }
+
+    private async Task DeleteAsync(Category c)
+    {
+        if (!await JS.InvokeAsync<bool>("confirm", $"Delete the category \"{c.Name}\"?"))
+            return;
+
+        await RunAsync(() => CategoryService.DeleteAsync(c.Id));
+    }
+
+    /// <summary>Runs a service call, shows business-rule errors, and reloads the list.</summary>
+    private async Task RunAsync(Func<Task> action)
+    {
+        errors = null;
+        try
+        {
+            await action();
+        }
+        catch (ValidationException ex)
+        {
+            errors = ex.Errors;
+        }
+        catch (NotFoundException ex)
+        {
+            errors = [ex.Message];
+        }
+        await LoadAsync();
+    }
+}

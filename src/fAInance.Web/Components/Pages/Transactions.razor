@@ -1,0 +1,167 @@
+@page "/transactions"
+@inject ITransactionService TransactionService
+@inject ICategoryService CategoryService
+@inject NavigationManager Navigation
+@inject IJSRuntime JS
+
+<PageTitle>Transactions · fAInance</PageTitle>
+
+<div class="d-flex flex-wrap align-items-center gap-3 mb-4">
+    <h1 class="h3 mb-0 me-auto">Transactions</h1>
+    <MonthPicker Value="month" ValueChanged="OnMonthChanged" />
+</div>
+
+<div class="d-flex flex-wrap gap-2 mb-3">
+    <div class="btn-group" role="group" aria-label="Filter by type">
+        <button type="button" class="btn btn-sm @(type is null ? "btn-dark" : "btn-outline-dark")" @onclick="() => SetType(null)">All</button>
+        <button type="button" class="btn btn-sm @(type == TransactionType.Income ? "btn-success" : "btn-outline-success")" @onclick="() => SetType(TransactionType.Income)">Income</button>
+        <button type="button" class="btn btn-sm @(type == TransactionType.Expense ? "btn-danger" : "btn-outline-danger")" @onclick="() => SetType(TransactionType.Expense)">Expenses</button>
+    </div>
+
+    <select class="form-select form-select-sm w-auto" value="@categoryId" @onchange="OnCategoryFilterChanged" aria-label="Filter by category">
+        <option value="">All categories</option>
+        @if (categories is not null)
+        {
+            @foreach (var c in categories.Where(c => type is null || c.Type == type))
+            {
+                <option value="@c.Id">@c.Name</option>
+            }
+        }
+    </select>
+</div>
+
+<ErrorList Errors="errors" />
+
+@if (items is null)
+{
+    <p class="text-muted">Loading…</p>
+}
+else if (items.Count == 0)
+{
+    <div class="empty-state">
+        <p class="mb-2">No transactions for @Format.Month(month)@(type is null && string.IsNullOrEmpty(categoryId) ? "" : " with these filters").</p>
+        <a class="btn btn-success" href="transactions/new">+ Add a transaction</a>
+    </div>
+}
+else
+{
+    <div class="card">
+        <div class="table-responsive">
+            <table class="table table-hover align-middle mb-0">
+                <thead class="table-light">
+                    <tr>
+                        <th>Date</th>
+                        <th>Description</th>
+                        <th>Category</th>
+                        <th class="text-end">Amount</th>
+                        <th class="text-end"><span class="visually-hidden">Actions</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    @foreach (var t in items)
+                    {
+                        <tr>
+                            <td class="text-nowrap">@Format.Date(t.Date)</td>
+                            <td>@(t.Description ?? "—")</td>
+                            <td><CategoryBadge Name="@t.CategoryName" Color="@t.CategoryColor" /></td>
+                            <td class="text-end text-nowrap fw-semibold @(t.Type == TransactionType.Income ? "amount-income" : "amount-expense")">@Format.SignedMoney(t.SignedAmount)</td>
+                            <td class="text-end text-nowrap">
+                                <a class="btn btn-sm btn-outline-secondary" href="transactions/@t.Id">Edit</a>
+                                <button type="button" class="btn btn-sm btn-outline-danger" @onclick="() => DeleteAsync(t)">Delete</button>
+                            </td>
+                        </tr>
+                    }
+                </tbody>
+                <tfoot class="table-light">
+                    <tr>
+                        <td colspan="3" class="text-muted">@items.Count transaction(s)</td>
+                        <td class="text-end fw-bold @(Net >= 0 ? "amount-income" : "amount-expense")">@Format.SignedMoney(Net)</td>
+                        <td></td>
+                    </tr>
+                </tfoot>
+            </table>
+        </div>
+    </div>
+}
+
+@code {
+    /// <summary>Optional ?month=yyyy-MM to open a specific month.</summary>
+    [SupplyParameterFromQuery(Name = "month")] public string? MonthQuery { get; set; }
+
+    private DateTime month = MonthPicker.FirstOfMonth(DateTime.Today);
+    private TransactionType? type;
+    private string? categoryId;
+    private IReadOnlyList<Category>? categories;
+    private IReadOnlyList<TransactionView>? items;
+    private IReadOnlyList<string>? errors;
+
+    private decimal Net => items?.Sum(t => t.SignedAmount) ?? 0;
+
+    protected override async Task OnInitializedAsync()
+    {
+        if (DateTime.TryParseExact(MonthQuery, "yyyy-MM", null, System.Globalization.DateTimeStyles.None, out var parsed))
+            month = parsed;
+
+        categories = await CategoryService.GetAllAsync();
+        await LoadAsync();
+    }
+
+    private async Task LoadAsync()
+    {
+        errors = null;
+        try
+        {
+            items = await TransactionService.GetAsync(new TransactionFilter
+            {
+                Year = month.Year,
+                Month = month.Month,
+                Type = type,
+                CategoryId = categoryId
+            });
+        }
+        catch (ValidationException ex)
+        {
+            errors = ex.Errors;
+            items = [];
+        }
+    }
+
+    private async Task OnMonthChanged(DateTime value)
+    {
+        month = value;
+        Navigation.NavigateTo($"transactions?month={month:yyyy-MM}", replace: true);
+        await LoadAsync();
+    }
+
+    private async Task SetType(TransactionType? value)
+    {
+        type = value;
+        if (categoryId is not null && categories?.FirstOrDefault(c => c.Id == categoryId)?.Type is { } catType && type is not null && catType != type)
+            categoryId = null;
+        await LoadAsync();
+    }
+
+    private async Task OnCategoryFilterChanged(ChangeEventArgs e)
+    {
+        var value = e.Value?.ToString();
+        categoryId = string.IsNullOrEmpty(value) ? null : value;
+        await LoadAsync();
+    }
+
+    private async Task DeleteAsync(TransactionView t)
+    {
+        var label = t.Description ?? t.CategoryName;
+        if (!await JS.InvokeAsync<bool>("confirm", $"Delete \"{label}\" ({Format.Money(t.Amount)})?"))
+            return;
+
+        try
+        {
+            await TransactionService.DeleteAsync(t.Id);
+        }
+        catch (NotFoundException)
+        {
+            // Already deleted elsewhere.
+        }
+        await LoadAsync();
+    }
+}

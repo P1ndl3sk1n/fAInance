@@ -1,0 +1,23 @@
+<div class="month-picker btn-group" role="group" aria-label="Choose month">
+    <button type="button" class="btn btn-outline-secondary" title="Previous month" @onclick="() => Shift(-1)">‹</button>
+    <span class="btn btn-outline-secondary disabled month-label">@Format.Month(Value)</span>
+    <button type="button" class="btn btn-outline-secondary" title="Next month" @onclick="() => Shift(1)">›</button>
+    @if (!IsCurrentMonth)
+    {
+        <button type="button" class="btn btn-outline-secondary" @onclick="GoToToday">Today</button>
+    }
+</div>
+
+@code {
+    /// <summary>The first day of the selected month.</summary>
+    [Parameter] public DateTime Value { get; set; } = FirstOfMonth(DateTime.Today);
+    [Parameter] public EventCallback<DateTime> ValueChanged { get; set; }
+
+    private bool IsCurrentMonth => Value == FirstOfMonth(DateTime.Today);
+
+    public static DateTime FirstOfMonth(DateTime date) => new(date.Year, date.Month, 1);
+
+    private Task Shift(int months) => ValueChanged.InvokeAsync(Value.AddMonths(months));
+
+    private Task GoToToday() => ValueChanged.InvokeAsync(FirstOfMonth(DateTime.Today));
+}

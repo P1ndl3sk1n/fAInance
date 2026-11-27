@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "fainance-web",
+      "runtimeExecutable": "dotnet",
+      "runtimeArgs": ["run", "--project", "src/fAInance.Web", "--launch-profile", "http"],
+      "port": 5115
+    }
+  ]
+}

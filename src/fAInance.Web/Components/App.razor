@@ -1,0 +1,32 @@
+﻿<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <base href="/" />
+    <link rel="stylesheet" href="bootstrap/bootstrap.min.css" />
+    <link rel="stylesheet" href="app.css" />
+    <link rel="stylesheet" href="fAInance.Web.styles.css" />
+    <title>fAInance</title>
+    <link rel="icon" type="image/png" href="favicon.png" />
+    <HeadOutlet @rendermode="InteractiveServer" />
+</head>
+
+<body>
+    <Routes @rendermode="InteractiveServer" />
+    <script src="_framework/blazor.web.js"></script>
+    <script>
+        // Pressing Enter inside an element marked data-enter-click="<buttonId>" clicks that button
+        // instead of submitting the surrounding form (used by the inline "new category" field).
+        document.addEventListener("keydown", e => {
+            if (e.key !== "Enter") return;
+            const host = e.target.closest?.("[data-enter-click]");
+            if (!host) return;
+            e.preventDefault();
+            document.getElementById(host.dataset.enterClick)?.click();
+        });
+    </script>
+</body>
+
+</html>

@@ -1,0 +1,6 @@
+<span class="category-badge" style="--cat-color: @(Color ?? Format.DefaultColor)">@Name</span>
+
+@code {
+    [Parameter, EditorRequired] public string Name { get; set; } = string.Empty;
+    [Parameter] public string? Color { get; set; }
+}
