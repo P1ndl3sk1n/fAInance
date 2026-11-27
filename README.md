@@ -48,10 +48,21 @@ Business rules (enforced in the services layer):
 
 ## Getting Started
 
-1. Start MongoDB on `localhost:27017` — e.g. with Docker:
-   ```
-   docker compose up -d
-   ```
+1. Start MongoDB on `localhost:27017`. Either:
+   - **Without Docker** (Windows): run the helper script. On first run it downloads the official MongoDB
+     Community Server zip (~800 MB) and keeps only `mongod.exe` in the git-ignored `.mongodb/` folder:
+     ```
+     .\scripts\mongo-local.ps1          # start (downloads on first run)
+     .\scripts\mongo-local.ps1 -Status  # check
+     .\scripts\mongo-local.ps1 -Stop    # stop
+     ```
+   - **With Docker**:
+     ```
+     docker compose up -d
+     ```
+
+   If MongoDB isn't reachable, the app still starts. Pages show a "Can't reach the database" message,
+   the API returns `503`, and the app connects automatically once the server is up.
 2. Run the app:
    ```
    dotnet run --project src/fAInance.Web

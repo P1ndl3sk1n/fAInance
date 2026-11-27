@@ -16,6 +16,8 @@ builder.Services.AddControllers()
     .AddJsonOptions(o => o.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
 builder.Services.AddProblemDetails();
+// Handlers run in registration order; the first one that handles the exception wins.
+builder.Services.AddExceptionHandler<DatabaseUnavailableExceptionHandler>();
 builder.Services.AddExceptionHandler<ServiceExceptionHandler>();
 
 var app = builder.Build();

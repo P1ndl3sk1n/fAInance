@@ -1,0 +1,142 @@
+{
+  "version": "2.0.0",
+  "tasks": [
+    {
+      "label": "mongo: up",
+      "detail": "Start MongoDB on localhost:27017 via docker compose",
+      "type": "shell",
+      "command": "docker",
+      "args": ["compose", "up", "-d"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "presentation": { "reveal": "silent", "panel": "shared" }
+    },
+    {
+      "label": "mongo: down",
+      "detail": "Stop the MongoDB container (data volume is kept)",
+      "type": "shell",
+      "command": "docker",
+      "args": ["compose", "down"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": []
+    },
+    {
+      "label": "mongo: local start",
+      "detail": "Start the local MongoDB (no Docker) on localhost:27017; downloads mongod.exe on first run",
+      "type": "process",
+      "command": "powershell",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/scripts/mongo-local.ps1"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "presentation": { "reveal": "silent", "panel": "shared" }
+    },
+    {
+      "label": "mongo: local stop",
+      "detail": "Stop the local MongoDB (data in .mongodb/data is kept)",
+      "type": "process",
+      "command": "powershell",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/scripts/mongo-local.ps1", "-Stop"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "shared" }
+    },
+    {
+      "label": "mongo: local status",
+      "detail": "Show whether the local MongoDB is running",
+      "type": "process",
+      "command": "powershell",
+      "args": ["-NoProfile", "-ExecutionPolicy", "Bypass", "-File", "${workspaceFolder}/scripts/mongo-local.ps1", "-Status"],
+      "options": { "cwd": "${workspaceFolder}" },
+      "problemMatcher": [],
+      "presentation": { "reveal": "always", "panel": "shared" }
+    },
+    {
+      "label": "build",
+      "detail": "Build the solution",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["build", "${workspaceFolder}/fAInance.sln", "/property:GenerateFullPaths=true", "/consoleloggerparameters:NoSummary"],
+      "problemMatcher": "$msCompile",
+      "group": "build"
+    },
+    {
+      "label": "debug: prepare",
+      "detail": "Start the local MongoDB (no Docker), then build — used by F5 in launch.json",
+      "dependsOn": ["mongo: local start", "build"],
+      "dependsOrder": "sequence",
+      "problemMatcher": []
+    },
+    {
+      "label": "run: web",
+      "detail": "Start MongoDB, then run fAInance.Web on http://localhost:5115",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["run", "--project", "${workspaceFolder}/src/fAInance.Web", "--launch-profile", "http"],
+      "dependsOn": ["mongo: up"],
+      "isBackground": true,
+      "problemMatcher": {
+        "base": "$msCompile",
+        "background": {
+          "activeBegins": true,
+          "beginsPattern": "^\\s*Building\\.\\.\\.",
+          "endsPattern": "Now listening on:|Application started\\."
+        }
+      },
+      "presentation": { "reveal": "always", "panel": "dedicated" },
+      "group": { "kind": "build", "isDefault": true }
+    },
+    {
+      "label": "watch: web",
+      "detail": "Start MongoDB, then run fAInance.Web with hot reload (dotnet watch)",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["watch", "run", "--project", "${workspaceFolder}/src/fAInance.Web", "--launch-profile", "http"],
+      "isBackground": true,
+      "problemMatcher": {
+        "base": "$msCompile",
+        "background": {
+          "activeBegins": true,
+          "beginsPattern": "dotnet watch",
+          "endsPattern": "Now listening on:|Application started\\."
+        }
+      },
+      "presentation": { "reveal": "always", "panel": "dedicated" }
+    },
+    {
+      "label": "local run: web",
+      "detail": "Start the local MongoDB (no Docker), then run fAInance.Web on http://localhost:5115",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["run", "--project", "${workspaceFolder}/src/fAInance.Web", "--launch-profile", "http"],
+      "dependsOn": ["mongo: local start"],
+      "isBackground": true,
+      "problemMatcher": {
+        "base": "$msCompile",
+        "background": {
+          "activeBegins": true,
+          "beginsPattern": "^\\s*Building\\.\\.\\.",
+          "endsPattern": "Now listening on:|Application started\\."
+        }
+      },
+      "presentation": { "reveal": "always", "panel": "dedicated" }
+    },
+    {
+      "label": "local watch: web",
+      "detail": "Start the local MongoDB (no Docker), then run fAInance.Web with hot reload (dotnet watch)",
+      "type": "process",
+      "command": "dotnet",
+      "args": ["watch", "run", "--project", "${workspaceFolder}/src/fAInance.Web", "--launch-profile", "http"],
+      "dependsOn": ["mongo: local start"],
+      "isBackground": true,
+      "problemMatcher": {
+        "base": "$msCompile",
+        "background": {
+          "activeBegins": true,
+          "beginsPattern": "dotnet watch",
+          "endsPattern": "Now listening on:|Application started\\."
+        }
+      },
+      "presentation": { "reveal": "always", "panel": "dedicated" }
+    }
+  ]
+}

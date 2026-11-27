@@ -8,34 +8,60 @@ using Microsoft.Extensions.Options;
 namespace fAInance.Services;
 
 /// <summary>
-/// Runs once at startup: creates indexes and (optionally) seeds default categories.
-/// If MongoDB is unreachable it logs an error instead of crashing the app.
+/// Creates indexes and (optionally) seeds default categories once MongoDB is reachable.
+/// Runs in the background so the web app starts immediately even when the database is down,
+/// and retries until the database becomes available.
 /// </summary>
 internal sealed class MongoInitializer(
     IServiceProvider services,
     IOptions<MongoDbOptions> options,
-    ILogger<MongoInitializer> logger) : IHostedService
+    ILogger<MongoInitializer> logger) : BackgroundService
 {
-    public async Task StartAsync(CancellationToken cancellationToken)
+    private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(10);
+
+    protected override async Task ExecuteAsync(CancellationToken stoppingToken)
     {
-        try
-        {
-            using var scope = services.CreateScope();
-            var context = scope.ServiceProvider.GetRequiredService<MongoContext>();
-            await context.EnsureIndexesAsync(cancellationToken);
+        var warned = false;
 
-            if (options.Value.SeedDefaultCategories)
-                await scope.ServiceProvider.GetRequiredService<ICategoryService>().EnsureDefaultsAsync(cancellationToken);
-
-            logger.LogInformation("MongoDB ready at database '{Database}'.", options.Value.DatabaseName);
-        }
-        catch (Exception ex) when (ex is not OperationCanceledException)
+        while (!stoppingToken.IsCancellationRequested)
         {
-            logger.LogError(ex,
-                "Could not initialise MongoDB at {ConnectionString}. Is the server running? (docker compose up -d)",
-                options.Value.ConnectionString);
+            try
+            {
+                using var scope = services.CreateScope();
+                var context = scope.ServiceProvider.GetRequiredService<MongoContext>();
+                await context.EnsureIndexesAsync(stoppingToken);
+
+                if (options.Value.SeedDefaultCategories)
+                    await scope.ServiceProvider.GetRequiredService<ICategoryService>().EnsureDefaultsAsync(stoppingToken);
+
+                logger.LogInformation("MongoDB ready at database '{Database}'.", options.Value.DatabaseName);
+                return;
+            }
+            catch (Exception ex) when (MongoContext.IsConnectionFailure(ex))
+            {
+                if (!warned)
+                {
+                    logger.LogError(
+                        "Cannot reach MongoDB at {ConnectionString}. Start the server (e.g. 'docker compose up -d') " +
+                        "or fix MongoDb:ConnectionString in appsettings.json. Retrying every {Delay}s…",
+                        options.Value.ConnectionString, RetryDelay.TotalSeconds);
+                    warned = true;
+                }
+            }
+            catch (Exception ex) when (ex is not OperationCanceledException)
+            {
+                logger.LogError(ex, "MongoDB initialisation failed.");
+                return;
+            }
+
+            try
+            {
+                await Task.Delay(RetryDelay, stoppingToken);
+            }
+            catch (OperationCanceledException)
+            {
+                return;
+            }
         }
     }
-
-    public Task StopAsync(CancellationToken cancellationToken) => Task.CompletedTask;
 }

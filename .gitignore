@@ -482,3 +482,6 @@ $RECYCLE.BIN/
 
 # Vim temporary swap files
 *.swp
+
+# Local MongoDB (scripts/mongo-local.ps1)
+.mongodb/

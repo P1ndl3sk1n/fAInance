@@ -21,6 +21,10 @@ public class MongoDbOptions
     [Required]
     public string TransactionsCollection { get; set; } = "transactions";
 
+    /// <summary>How long to wait for a reachable MongoDB server before an operation fails.</summary>
+    [Range(1, 120)]
+    public int ServerSelectionTimeoutSeconds { get; set; } = 5;
+
     /// <summary>Seed a default set of categories when the categories collection is empty.</summary>
     public bool SeedDefaultCategories { get; set; } = true;
 }
