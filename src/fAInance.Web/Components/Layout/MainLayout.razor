@@ -1,20 +1,10 @@
 ﻿@inherits LayoutComponentBase
 
-<div class="page">
-    <div class="sidebar">
-        <NavMenu />
-    </div>
+<NavMenu />
 
-    <main>
-        <div class="top-row px-4">
-            <a class="btn btn-sm btn-success" href="transactions/new">+ Add transaction</a>
-        </div>
-
-        <article class="content px-4 pb-5">
-            @Body
-        </article>
-    </main>
-</div>
+<main class="container-xxl px-3 px-lg-4 py-4 pb-5">
+    @Body
+</main>
 
 <div id="blazor-error-ui">
     An unhandled error has occurred.
