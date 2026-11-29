@@ -71,6 +71,20 @@ Business rules (enforced in the services layer):
 
 Connection settings live in the `MongoDb` section of `src/fAInance.Web/appsettings.json`.
 
+## Tests
+
+```
+dotnet test
+```
+
+`tests/fAInance.Services.Tests` holds xUnit integration tests for `CategoryService` and `TransactionService`.
+They run against a real, throw-away MongoDB started by [EphemeralMongo](https://github.com/asimmon/ephemeral-mongo) —
+no Docker or local MongoDB needed. On the first run EphemeralMongo downloads the MongoDB binaries from mongodb.org
+and caches them (`%LOCALAPPDATA%\ephemeral-mongo` on Windows, `~/.local/share/ephemeral-mongo` on Linux).
+
+A single `mongod` is shared by all tests through an xUnit collection fixture (`MongoFixture`), and every test
+gets its own freshly created database that is dropped afterwards.
+
 ## REST API
 
 | Method | Route | Description |
