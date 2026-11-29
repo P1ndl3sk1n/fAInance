@@ -40,7 +40,7 @@ else if (items.Count == 0)
 {
     <div class="empty-state">
         <p class="mb-2">No transactions for @Format.Month(month)@(type is null && string.IsNullOrEmpty(categoryId) ? "" : " with these filters").</p>
-        <a class="btn btn-success" href="transactions/new">+ Add a transaction</a>
+        <a class="btn btn-primary" href="transactions/new">+ Add a transaction</a>
     </div>
 }
 else

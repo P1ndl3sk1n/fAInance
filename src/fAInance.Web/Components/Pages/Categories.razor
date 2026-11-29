@@ -34,7 +34,7 @@ else
                                     <div class="input-group input-group-sm" data-enter-click="save-@c.Id">
                                         <input type="color" class="form-control form-control-color flex-grow-0" @bind="editColor" title="Colour" />
                                         <input class="form-control" @bind="editName" @bind:event="oninput" maxlength="@CategoryInput.NameMaxLength" aria-label="Category name" />
-                                        <button id="save-@c.Id" type="button" class="btn btn-success" @onclick="() => SaveEditAsync(c)">Save</button>
+                                        <button id="save-@c.Id" type="button" class="btn btn-primary" @onclick="() => SaveEditAsync(c)">Save</button>
                                         <button type="button" class="btn btn-outline-secondary" @onclick="CancelEdit">Cancel</button>
                                     </div>
                                 }
@@ -61,7 +61,7 @@ else
                             <input type="color" class="form-control form-control-color flex-grow-0" @bind="newColors[type]" title="Colour" />
                             <input class="form-control" placeholder="New @type.ToString().ToLowerInvariant() category" maxlength="@CategoryInput.NameMaxLength"
                                    @bind="newNames[type]" @bind:event="oninput" aria-label="New category name" />
-                            <button id="add-@type" type="button" class="btn btn-success" disabled="@string.IsNullOrWhiteSpace(newNames[type])" @onclick="() => AddAsync(type)">Add</button>
+                            <button id="add-@type" type="button" class="btn btn-primary" disabled="@string.IsNullOrWhiteSpace(newNames[type])" @onclick="() => AddAsync(type)">Add</button>
                         </div>
                     </div>
                 </div>

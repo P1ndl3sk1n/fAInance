@@ -30,7 +30,7 @@
                 <input type="color" class="form-control form-control-color flex-grow-0" title="Category colour" @bind="newColor" />
                 <input id="@($"{Id}-new")" class="form-control" placeholder="e.g. Coffee" maxlength="@CategoryInput.NameMaxLength"
                        @bind="newName" @bind:event="oninput" @ref="newNameInput" />
-                <button id="@AddButtonId" type="button" class="btn btn-success" disabled="@(saving || string.IsNullOrWhiteSpace(newName))" @onclick="CreateAsync">
+                <button id="@AddButtonId" type="button" class="btn btn-primary" disabled="@(saving || string.IsNullOrWhiteSpace(newName))" @onclick="CreateAsync">
                     @(saving ? "Adding…" : "Add")
                 </button>
                 <button type="button" class="btn btn-outline-secondary" @onclick="CancelAdding">Cancel</button>
